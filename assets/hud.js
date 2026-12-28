@@ -20,7 +20,7 @@
 
   function create(root, t) {
     const make = (cls, parent = root, tag = 'div') => { const node = document.createElement(tag); node.className = cls; parent.append(node); return node }
-    let sky = null, edge = '#8fb6ff', hot = '#ff86bd', soft = '#8f96b6', task = null, calls = [], totals = { steps: 0, calls: 0, tokens: 0 }, last = performance.now(), cursor = 0, turn = 0, blips = []
+    let sky = null, edge = '#8fb6ff', hot = '#ff86bd', soft = '#8f96b6', begun = 0, last = performance.now(), cursor = 0, turn = 0, blips = []
     const gaps = [], events = []
 
     // ---- 小窗 ----
@@ -60,18 +60,6 @@
       }
     })
     add('log', 'EV-04', 'log', 150, body => { const lines = Array.from({ length: 8 }, () => make('row', body)); let shown = -1; return () => { if (shown === cursor) return; const fresh = shown >= 0; shown = cursor; const tail = events.slice(-8); lines.forEach((line, i) => { const one = tail[i]; line.innerHTML = one ? `<u>${one.time}</u> <span></span>` : ''; if (one) { const at = line.lastChild; i === tail.length - 1 && fresh ? decode(at, one.text) : at.textContent = one.text } }) } })
-    add('task', 'OP-99', 'task', 178, body => { // 任务：AI 从开始到现在的真实用时和已经写出的字
-      const big = make('big', body), info = make('grid', body), bar = make('bars', body); for (let i = 0; i < 26; i++) make('', bar, 'i'); let n = 0, rate = []
-      return () => {
-        if (!task) return; const now = task.end || performance.now(), sec = (now - task.begin) / 1000; big.textContent = sec.toFixed(1).padStart(5, '0') + ' s'
-        if (n++ % 4 === 0) { if (!task.end) { const words = [...document.querySelectorAll('[data-conversation-scroll] [class*="_markdown"]')].map(one => one.textContent).join(' ').length; if (task.from === undefined) task.from = words; task.words = Math.max(0, words - task.from); rate.push(task.words); if (rate.length > 26) rate.shift() } info.innerHTML = `<span>${t('words')}</span><b>${task.words ?? 0}</b><span>${t('steps')}</span><b>${totals.steps} / ${totals.calls}</b><span>${t('used')}</span><b>${totals.tokens.toLocaleString('en-US')}</b><span>${t('state')}</span><b class="${task.end ? '' : 'hot'}">${t(task.end ? 'done' : 'busy')}</b>`
-          const steps = rate.map((v, i) => Math.max(0, v - (rate[i - 1] ?? v))), top = Math.max(1, ...steps); [...bar.children].forEach((one, i) => { one.style.height = 12 + (steps[i] ?? 0) / top * 88 + '%' }) }
-        if (task.end && performance.now() - task.end > 3200) { task = null; rate = []; arrange() }
-      }
-    })
-
-    add('tools', 'TL-05', 'tools', 178, body => { const lines = Array.from({ length: 11 }, () => make('row', body)); let shown = ''; return () => { const list = calls.slice(-11), key = list.map(one => one.id + (one.ms ?? '')).join(); if (key === shown) return; const fresh = shown !== ''; shown = key; lines.forEach((line, i) => { const one = list[i]; line.replaceChildren(); if (!one) return; const name = make('', line, 'em'), hint = make('', line, 'span'), time = make('time', line, 'u'); name.textContent = one.name.slice(0, 9).padEnd(10); hint.textContent = (one.hint || '').slice(0, 15).padEnd(16); time.textContent = one.ms === undefined ? '···' : one.ok === false ? 'ERR' : one.ms + 'ms'; if (one.ok === false) time.className = 'time hot'; if (fresh && i === list.length - 1 && one.ms === undefined) decode(hint, hint.textContent, 300) }) } })
-
     function show(one, x, y, wait) {
       const move = () => { one.el.style.left = x + 'px'; one.el.style.top = y + 'px' }
       if (one.open) { move(); return } one.open = true; move(); clearTimeout(one.wait)
@@ -80,7 +68,7 @@
     function hide(one) { if (!one.open) return; one.open = false; clearTimeout(one.wait); one.el.classList.remove('in'); one.el.classList.add('out') }
 
     // ---- 面板的角标、编号、刻度 ----
-    const frames = ['NAV//01', 'MAIN//02'].map((code, i) => { const el = make('hud-frame' + (i ? '' : ' nav')); el.innerHTML = '<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><span></span><s></s><u></u>'; el.querySelector('span').textContent = code; return el })
+    const frames = ['NAV//01', 'MAIN//02', 'SIDE//03'].map((code, i) => { const el = make('hud-frame' + ['', ' nav', ' side'][[1, 0, 2][i]], i === 2 ? document.body : root); el.innerHTML = '<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><span></span><s></s><u></u>'; el.querySelector('span').textContent = code; return el })
     const band = make('hud-band'); band.innerHTML = '<b></b><div><p></p></div><i></i>'
     const track = band.querySelector('p')
 
@@ -88,15 +76,17 @@
     let state = { on: false }
     function arrange(next = state) {
       state = next
-      const room = document.querySelector('[class*="_centerCol"]')?.getBoundingClientRect(), side = document.querySelector('[class*="_sidebarCol"] [class*="_root"]:has(> [class*="_logoRow"])')?.getBoundingClientRect(), card = document.querySelector('[data-composer-card]')?.getBoundingClientRect(), W = 216, wide = innerWidth, high = innerHeight
-      frames.forEach((el, i) => { const box = i ? room : side, live = state.on && box && box.width > 120 && !(i && state.home); el.classList.toggle('on', Boolean(live)); if (live) Object.assign(el.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' }) })
+      const room = document.querySelector('[class*="_centerCol"]')?.getBoundingClientRect(), side = document.querySelector('[class*="_sidebarCol"] [class*="_root"]:has(> [class*="_logoRow"])')?.getBoundingClientRect(), W = 216, wide = innerWidth, high = innerHeight
+      // 右边栏的玻璃比它占的地方小一圈，量的时候扣掉；打开、收起都是整块滑动，外框的位置不变
+      const dock = [...document.querySelectorAll('[data-sidebar-right-panel][data-sidebar-right-open]')].map(node => node.getBoundingClientRect()).find(one => one.width > 0), tray = dock && { left: dock.left + 2, top: dock.top + 2, width: dock.width - 12, height: dock.height - 12 }
+      frames.forEach((el, i) => { const box = [side, room, tray][i], live = state.on && box && box.width > 120 && !(i === 1 && state.home); el.classList.toggle('on', Boolean(live)); if (live) Object.assign(el.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' }) })
       band.classList.toggle('on', state.on && wide > 760); band.style.right = '160px'
-      if (!state.on || !room || (!state.home && !state.talk)) { Object.values(windows).forEach(hide); return }
-      const walls = [...document.querySelectorAll('.dshwv-root .dshwv-img, [class*="_headline"] > *, [data-composer-card]' + (state.home ? ', .holo-card' : ''))].map(node => node.getBoundingClientRect()).filter(box => box.width)
-      const lanes = state.home ? [[room.left + 22, 212], [wide - 56 - W, 172]] : [[room.left + 24, 136]]
-      const order = [task ? windows.task : null, ...(state.home ? [windows.stream, windows.radar, windows.meter, windows.log] : [calls.length ? windows.tools : null, windows.log, windows.stream, windows.meter])].filter(Boolean), left = new Set(Object.values(windows))
-      // 对话里只有正文两边够宽才放
-      const fits = (x, y, h) => y + h < high - 26 && !(!state.home && (!card || x + W + 26 > card.left)) && !walls.some(wall => x < wall.right + 14 && x + W > wall.left - 14 && y < wall.bottom + 12 && y + h > wall.top - 12)
+      // 小窗只在主页：对话里右边有群星自己的信息卡片，环上也有数据
+      if (!state.on || !room || !state.home) { Object.values(windows).forEach(hide); return }
+      const walls = [...document.querySelectorAll('.dshwv-root .dshwv-img, [class*="_headline"] > *, [data-composer-card], .holo-card')].map(node => node.getBoundingClientRect()).filter(box => box.width)
+      const lanes = [[room.left + 22, 212], [wide - 56 - W, 172]]
+      const order = [windows.stream, windows.radar, windows.meter, windows.log], left = new Set(Object.values(windows))
+      const fits = (x, y, h) => y + h < high - 26 && !walls.some(wall => x < wall.right + 14 && x + W > wall.left - 14 && y < wall.bottom + 12 && y + h > wall.top - 12)
       let count = 0
       for (const one of order) { const lane = lanes.slice().sort((a, b) => a[1] - b[1]).find(at => fits(at[0], at[1], one.height)); if (!lane) continue; show(one, lane[0], lane[1], 260 + count++ * 170); lane[1] += one.height + 12; left.delete(one) }
       left.forEach(hide)
@@ -104,7 +94,7 @@
 
     const beat = setInterval(() => {
       if (document.hidden || !state.on) return
-      for (const one of Object.values(windows)) if (one.open || one.key === 'task') one.tick()
+      for (const one of Object.values(windows)) if (one.open) one.tick()
     }, 50)
     // 隔一阵随机一块窗自己闪一下、重新解码
     const flick = setInterval(() => { const live = Object.values(windows).filter(one => one.open); if (!live.length || document.hidden) return; const one = pick(live); one.el.classList.remove('jolt'); void one.el.offsetWidth; one.el.classList.add('jolt'); decode(one.name, t(one.title), 380) }, 4200)
@@ -113,12 +103,12 @@
     const api = {
       arrange,
       sky(next) { sky = next },
-      tools(list, sum) { const had = calls.length > 0; calls = list; totals = sum; if (had !== list.length > 0) arrange() },
       paint() { const css = getComputedStyle(document.body); edge = css.getPropertyValue('--edge').trim() || edge; hot = css.getPropertyValue('--hot').trim() || hot; soft = css.getPropertyValue('--dsw-alias-label-tertiary').trim() || soft },
       log(text) { const time = new Date().toLocaleTimeString('zh-CN', { hour12: false }); events.push({ time, text }); if (events.length > 40) events.shift(); cursor++; const line = events.slice(-9).map(one => `<em>${one.time}</em> ${one.text.replace(/[<&]/g, ' ')}`).join('<i>///</i>'); track.innerHTML = line + '<i>///</i>' + line + '<i>///</i>' },
-      busy(on) { if (on) { task = { begin: performance.now() }; band.classList.add('hot') } else if (task && !task.end) { task.end = performance.now(); band.classList.remove('hot') } decode(band.querySelector('b'), t(on ? 'busy' : 'idle')); return task?.end ? (task.end - task.begin) / 1000 : 0 },
+      /** 返回这一轮用了几秒 */
+      busy(on) { const used = begun ? (performance.now() - begun) / 1000 : 0; begun = on ? performance.now() : 0; band.classList.toggle('hot', on); decode(band.querySelector('b'), t(on ? 'busy' : 'idle')); return used },
       decodeTheirs,
-      stop() { clearInterval(beat); clearInterval(flick); cancelAnimationFrame(raf); Object.values(windows).forEach(one => clearTimeout(one.wait)) },
+      stop() { clearInterval(beat); clearInterval(flick); cancelAnimationFrame(raf); frames[2].remove(); Object.values(windows).forEach(one => clearTimeout(one.wait)) },
     }
     band.querySelector('b').textContent = t('idle')
     return api

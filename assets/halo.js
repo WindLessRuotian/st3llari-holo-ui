@@ -1,5 +1,5 @@
 /* 对话页的运算光环：正文外面套一圈转动的数据环，AI 每派一件活，就有一道光从环的这头沿线跑到那头。
- * 平时也一直在动。怎么动由程序定，不理会鼠标移动和点击；只有滚对话会慢慢带着它转，打字会轻轻弹一下。
+ * 平时也一直在动。怎么动由程序定，不理会鼠标移动和点击；只有滚对话会带着它转，打字会轻轻弹一下。
  * 环上的字和格子都来自真实的回答、工具调用和用量。
  * 画面构思受 HALOFLUX 启发（作者 Ryder191，https://github.com/Ryder191/haloflux），代码是另写的。 */
 (function () {
@@ -107,8 +107,8 @@ void main(){float d=abs(side)*(wide+5.);float core=smoothstep(wide*.5+.9,wide*.5
       agent() { for (let i = 0; i < 6; i++) send(choose(true, 0.4), choose(false, 0.85), { kind: 1, fast: 1.5, wide: 1.8, bright: 0.9 }); flash = 0.8 },
       flash(v) { flash = Math.max(flash, v) },
       swing() { sweep = TAU; flash = 0.6 },
-      /** 滚对话：带着环慢慢转，停手就慢下来。每秒最多转大约二十度 */
-      push(v) { push = Math.max(-0.36, Math.min(0.36, push + v)) },
+      /** 滚对话：带着环慢慢转，停手就慢下来。每秒最多转大约四十五度 */
+      push(v) { push = Math.max(-0.8, Math.min(0.8, push + v)) },
       /** 打字：弹一下，从输入框送一小点光进环里 */
       tap() { hop = Math.min(1, hop + 0.55); send(DOOR, choose(Math.random() < 0.5, 0.9), { fast: 2, wide: 1, bright: 0.5 }) },
       draw(dt) {
