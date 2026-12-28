@@ -107,20 +107,20 @@ void main(){vec2 d=uv-.5;float ab=dot(d,d)*.005;vec3 c=vec3(texture(uA,uv+d*ab).
     const arm = (r, k) => 3.7 * Math.log(r / 0.1) + k * Math.PI / 2 + wobble(r, k)
     const pickArm = () => { const n = next(); return n < 0.4 ? 0 : n < 0.8 ? 2 : n < 0.9 ? 1 : 3 }
     const radius = scale => { let r; do r = -scale * Math.log(1 - next()); while (r > 1.08 || r < 0.02); return r }
-    const old = [], young = [], gas = [], dust = [], n = count => Math.round(count * level)
+    const old = [], young = [], gas = [], dust = [], groups = [], stars = [], n = count => Math.round(count * level)
     // 核球和短棒：偏黄的老恒星
     for (let i = 0; i < n(46000); i++) { const bar = next() < 0.4, far = 0.5 + next() ** 2 * 1.5, x = gauss() * (bar ? 0.12 : 0.05) * far, y = gauss() * (bar ? 0.024 : 0.05) * far, z = gauss() * 0.03 * far, r = Math.hypot(x, y), heat = Math.min(1, r * 5); const b = 0.045 + next() ** 3 * 0.26; old.push(r, Math.atan2(y, x) + 0.5, z, 0.7 + next() ** 6 * 1.6, b * 1.15, b * (0.8 - heat * 0.1), b * (0.46 + heat * 0.08), next()) }
     // 盘上的普通恒星
     for (let i = 0; i < n(190000); i++) { const r = radius(0.36), k = pickArm(), loose = next() < 0.34, th = loose ? next() * TAU : arm(Math.max(r, 0.1), k) + gauss() * (0.44 - r * 0.12), b = (0.07 + next() ** 3 * 0.5) * (loose ? 0.85 : 1), cold = Math.min(1, r * 1.6); old.push(r, th, gauss() * 0.012, 0.6 + next() ** 9 * 2.2, b * (1.05 - cold * 0.42), b * (0.88 - cold * 0.08), b * (0.66 + cold * 0.5), next()) }
     // 旋臂里的年轻蓝星，成团出现
     for (let c = 0; c < n(620); c++) {
-      const r = 0.13 + next() ** 0.8 * 0.9, k = pickArm(), th = arm(r, k) - 0.03 + gauss() * 0.09, size = 0.004 + next() * 0.018, many = 8 + Math.floor(next() ** 2 * 60), pink = next() < 0.16
+      const r = 0.13 + next() ** 0.8 * 0.9, k = pickArm(), th = arm(r, k) - 0.03 + gauss() * 0.09, size = 0.004 + next() * 0.018, many = 8 + Math.floor(next() ** 2 * 60), pink = next() < 0.16; groups.push({ key: pink ? 'birth' : 'cluster', r, th, many })
       for (let i = 0; i < many; i++) { const dr = gauss() * size, dt = gauss() * size / r, b = 0.25 + next() ** 4 * 2.2; young.push(Math.max(0.03, r + dr), th + dt, gauss() * 0.006, 0.7 + next() ** 7 * 2.4, b * (pink ? 1 : 0.42), b * (pink ? 0.42 : 0.7), b * (pink ? 0.62 : 1.2), next()) }
       if (pink) for (let i = 0; i < 5; i++) gas.push(r + gauss() * 0.009, th + gauss() * 0.012 / r, 0, 0.005 + next() ** 2 * 0.02, 0.34, 0.06, 0.15, next()) // 粉色的恒星诞生区
       else if (next() < 0.35) gas.push(r, th, 0, 0.012 + next() * 0.022, 0.03, 0.1, 0.24, next())
     }
     // 几十颗特别亮、带光芒的
-    for (let i = 0; i < 46; i++) { const r = 0.2 + next() * 0.85, b = 0.9 + next() * 1.6; young.push(r, arm(r, pickArm()) + gauss() * 0.2, 0, 3.7 + next() * 2, b * 0.7, b * 0.88, b * 1.15, next()) }
+    for (let i = 0; i < 46; i++) { const r = 0.2 + next() * 0.85, b = 0.9 + next() * 1.6, th = arm(r, pickArm()) + gauss() * 0.2; stars.push({ key: 'giant', r, th, many: b }); young.push(r, th, 0, 3.7 + next() * 2, b * 0.7, b * 0.88, b * 1.15, next()) }
     // 气体：沿着旋臂的蓝光，靠里偏暖
     for (let i = 0; i < n(4200); i++) { const r = 0.06 + next() ** 0.75 * 1.0, warm = Math.max(0, 1 - r * 3.4), b = (0.006 + next() ** 2 * 0.026) * (1.3 - r * 0.8); gas.push(r, arm(Math.max(0.1, r), pickArm()) + gauss() * (0.09 + next() * 0.16), 0, 0.014 + next() ** 2 * 0.085, b * (0.34 + warm * 1.5), b * (0.72 + warm * 0.55), b * (1.65 - warm * 0.7), next()) }
     // 铺满整个盘的微光，旋臂之间不至于全黑
@@ -137,7 +137,13 @@ void main(){vec2 d=uv-.5;float ab=dot(d,d)*.005;vec3 c=vec3(texture(uA,uv+d*ab).
     const far = []
     for (let i = 0; i < n(5200); i++) { const near = next() ** 3, bright = 0.1 + next() ** 5 * 1.5 + near * 0.25, warm = next() < 0.24; far.push(next(), next(), 0.15 + near, 0.75 + next() ** 12 * 2.6 + near * 0.35, bright * (warm ? 1.1 : 0.66), bright * (warm ? 0.84 : 0.84), bright * (warm ? 0.6 : 1.15), next()) }
     for (let i = 0; i < 70; i++) { const b = 0.012 + next() * 0.03; far.push(next(), next(), 3 + next() * 4, 7 + next() * 15, b * 0.45, b * 0.85, b * 1.3, next()) }
-    return { old, young, gas, dust, far }
+    // 能标注的地方，位置都取自上面真实画出来的东西。同类的挑最显眼的几个，彼此隔开一点
+    const spots = [{ key: 'core', r: 0, th: 0 }, { key: 'bar', r: 0.13, th: 0.5 }, { key: 'arm', no: 1, r: 0.72, th: arm(0.72, 0) }, { key: 'arm', no: 2, r: 0.62, th: arm(0.62, 2) }, { key: 'spur', no: 1, r: 0.56, th: arm(0.56, 1) }, { key: 'spur', no: 2, r: 0.8, th: arm(0.8, 3) }, { key: 'dust', no: 1, r: 0.36, th: arm(0.36, 0) + 0.17 }, { key: 'dust', no: 2, r: 0.46, th: arm(0.46, 2) + 0.17 },
+      { key: 'mate', r: Math.hypot(1.1, 0.42), th: Math.atan2(-0.42, 1.1), h: 0.1 }, { key: 'stream', r: 1.06, th: 0.04, h: 0.045 }, { key: 'jet', no: 1, r: 0, th: 0, h: 0.5 }, { key: 'jet', no: 2, r: 0, th: 0, h: -0.5 }]
+    const away = (a, b) => Math.hypot(a.r * Math.cos(a.th) - b.r * Math.cos(b.th), a.r * Math.sin(a.th) - b.r * Math.sin(b.th))
+    const pick = (list, most) => { let no = 0; for (const one of list.sort((a, b) => b.many - a.many)) { if (no >= most) break; if (one.r < 0.24 || one.r > 1 || spots.some(spot => away(spot, one) < 0.12)) continue; spots.push({ ...one, no: ++no }) } }
+    pick(groups.filter(one => one.key === 'birth'), 7); pick(groups.filter(one => one.key === 'cluster'), 6); pick(stars, 5); for (const spot of spots) if (spot.key === 'giant') delete spot.many
+    return { spots, sets: { old, young, gas, dust, far } }
   }
 
   function create(canvas) {
@@ -153,13 +159,14 @@ void main(){vec2 d=uv-.5;float ab=dot(d,d)*.005;vec3 c=vec3(texture(uA,uv+d*ab).
       programs[name] = { program, at }
     }
     const blank = gl.createVertexArray(), sets = {}
-    let level = 0, quality = 1, W = 0, H = 0, main, low, shade, deep, chain = [], clock = 0, spin = 0, open = 0, hurry = false, rush = 0, row = 0, meteors = [], nextMeteor = 1.2, shower = 7, nova = null, fallen = 0, nextNova = 9, now = { x: 0, y: 0 }, aim = { x: 0, y: 0 }
+    let spots = [], level = 0, quality = 1, W = 0, H = 0, main, low, shade, deep, chain = [], clock = 0, spin = 0, open = 0, hurry = false, rush = 0, row = 0, meteors = [], nextMeteor = 1.2, shower = 7, nova = null, fallen = 0, nextNova = 9, now = { x: 0, y: 0 }, aim = { x: 0, y: 0 }
     const view = { x: 0.5, y: 0.6, size: 0.47 }, eye = { ...view }
 
     function load(next) {
       if (next === level) return
       level = next
-      for (const [name, list] of Object.entries(scatter(level))) {
+      const made = scatter(level); spots = made.spots
+      for (const [name, list] of Object.entries(made.sets)) {
         if (sets[name]) { gl.deleteBuffer(sets[name].buffer); gl.deleteVertexArray(sets[name].vao) }
         const vao = gl.createVertexArray(), buffer = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.STATIC_DRAW)
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 16)
@@ -223,7 +230,7 @@ void main(){vec2 d=uv-.5;float ab=dot(d,d)*.005;vec3 c=vec3(texture(uA,uv+d*ab).
       if (nextMeteor < 0 && open > 0.6) { spawn(); nextMeteor = shower < 0 && shower > -3 ? 0.07 + Math.random() * 0.16 : 0.5 + Math.random() * 1.5; if (shower < -3) shower = 13 + Math.random() * 14 }
       meteors = meteors.filter(one => (one.age += dt) < one.life)
       if (meteors.length) { const at = use('meteor', main); gl.bindVertexArray(blank); for (const one of meteors) { const t = one.age / one.life, go = one.age * one.speed; gl.uniform2f(at.uHead, one.x + one.dir[0] * go, one.y + one.dir[1] * go); gl.uniform2f(at.uDir, ...one.dir); gl.uniform1f(at.uLen, one.len * Math.min(1, t * 3)); gl.uniform1f(at.uWide, one.wide); gl.uniform1f(at.uLife, Math.min(1, t * 6) * (1 - t) ** 0.7); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4) } }
-      nextNova -= dt; if (nextNova < 0) { nova = { r: 0.3 + Math.random() * 0.6, a: Math.random() * TAU, age: 0 }; nextNova = 8 + Math.random() * 11 }
+      nextNova -= dt; if (nextNova < 0) { nova = { r: 0.3 + Math.random() * 0.6, a: Math.random() * TAU, age: 0 }; nova.spot = { key: 'nova', r: nova.r, th: nova.a }; nextNova = 8 + Math.random() * 11 }
       if (nova) { nova.age += dt; if (nova.age > 5) nova = null; else { const at = use('nova', main); camera(at); gl.uniform2f(at.uAt, nova.r, nova.a); gl.uniform1f(at.uSize, H * 0.17); gl.uniform1f(at.uAge, nova.age); gl.bindVertexArray(blank); gl.drawArrays(gl.POINTS, 0, 1) } }
       // 辉光：一层层缩小，再一层层叠回来
       gl.disable(gl.BLEND)
@@ -242,7 +249,9 @@ void main(){vec2 d=uv-.5;float ab=dot(d,d)*.005;vec3 c=vec3(texture(uA,uv+d*ab).
       /** 下一颗星：编号、离核心多远、方位、亮度 */
       sample() { const list = sets.young?.list; if (!list) return [0, 0, 0, 0]; row = (row + 97) % (list.length / 8); const i = row * 8; return [row, list[i], list[i + 1] + spin, (list[i + 4] + list[i + 5] + list[i + 6]) / 3] },
       /** 星系旋开了多少，0 到 1 */
-      get open() { return open },
+      get open() { return open }, get spin() { return spin },
+      /** 能标注的地方；超新星只在亮着的那几秒里有 */
+      get spots() { return nova ? [...spots, nova.spot] : spots },
       finish() { gl.finish() },
       free() { gl.getExtension('WEBGL_lose_context')?.loseContext() },
     }

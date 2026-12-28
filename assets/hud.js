@@ -36,7 +36,7 @@
     const api = {
       arrange,
       busy(on) { band.classList.toggle('hot', on); decode(band.querySelector('b'), t(on ? 'busy' : 'idle')) },
-      decodeTheirs,
+      decode, decodeTheirs,
       stop() { frames[2].remove() },
     }
     band.querySelector('b').textContent = t('idle')
