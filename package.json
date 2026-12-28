@@ -1,0 +1,48 @@
+{
+  "name": "st3llari-holo-ui",
+  "version": "1.0.0",
+  "description": "群星的全息界面：半透明发光的投影面板，主页是一个实时转动的星系（深色）",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "assets",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "st3llari": ">=0.1.0"
+  },
+  "peerDependencies": {
+    "@st3llari/schemastery": "*"
+  },
+  "st3llari": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@st3llari/client-ui-settings",
+        "@st3llari/client-ui-plugin-manager"
+      ]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WindLessRuotian/st3llari-holo-ui.git"
+  }
+}
