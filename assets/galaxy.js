@@ -14,12 +14,11 @@ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*n2(p);p=mat2(1.6,1.2
 out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}`
   // 粒子在星系盘上的位置 → 屏幕。uIn 从 0 到 1 时，星系从核心旋开
   const PLACE = `
-uniform vec2 uRes,uCenter;uniform float uSpin,uTilt,uYaw,uRoll,uScale,uIn,uT,uWave;
-float hitBy(float r){float d=(r-uWave*.95)*9.;return exp(-d*d)*step(0.,uWave)*max(0.,1.-uWave*.62)*smoothstep(.12,.5,r);}
+uniform vec2 uRes,uCenter;uniform float uSpin,uTilt,uYaw,uRoll,uScale,uIn,uT;
 vec3 place(float r,float th,float h){
  float open=clamp(uIn*1.7-r*.7,0.,1.);open=1.-pow(1.-open,3.);
  float a=th+uSpin-(1.-open)*(3.2-r);float q=r*mix(.02,1.,open);
- vec3 p=vec3(q*cos(a),(h+hitBy(r)*.07)*open,q*sin(a));
+ vec3 p=vec3(q*cos(a),h*open,q*sin(a));
  float cy=cos(uYaw),sy=sin(uYaw);p.xz=mat2(cy,-sy,sy,cy)*p.xz;
  float c=cos(uTilt),s=sin(uTilt);p=vec3(p.x,p.y*c+p.z*s,-p.y*s+p.z*c);
  float k=3./(3.+p.z);float cr=cos(uRoll),sr=sin(uRoll);
@@ -48,11 +47,11 @@ void main(){float near=aP.z;vec2 p=aP.xy+uMove*near+vec2(uT*.0011,uT*.00022)*nea
     star: [`#version 300 es
 precision highp float;layout(location=0)in vec4 aP;layout(location=1)in vec4 aC;out vec3 col;out float big;uniform float uPx,uGain;${PLACE}
 void main(){vec3 s=place(aP.x,aP.y,aP.z);gl_Position=clip(s.xy);float w=aP.w*uPx*s.z;float tw=1.+.35*sin(uT*(1.+aC.a*3.)+aC.a*90.)*step(1.8,aP.w);
- float shown=max(w,1.35);col=aC.rgb*uGain*tw*min(1.,w*w/(shown*shown))*smoothstep(0.,.35,uIn)*mix(.34,1.,smoothstep(.0,.2,aP.x))*(1.+hitBy(aP.x)*9.);big=step(3.6,aP.w);gl_PointSize=shown*mix(1.6,7.,big);}`, STAR],
+ float shown=max(w,1.35);col=aC.rgb*uGain*tw*min(1.,w*w/(shown*shown))*smoothstep(0.,.35,uIn)*mix(.34,1.,smoothstep(.0,.2,aP.x));big=step(3.6,aP.w);gl_PointSize=shown*mix(1.6,7.,big);}`, STAR],
     // 气体和尘埃：一团团带纹理的软云
     puff: [`#version 300 es
 precision highp float;layout(location=0)in vec4 aP;layout(location=1)in vec4 aC;out vec3 col;out float sd;uniform float uGain;${PLACE}
-void main(){vec3 s=place(aP.x,aP.y,aP.z);gl_Position=clip(s.xy);col=aC.rgb*uGain*smoothstep(.05,.7,uIn)*mix(.42,1.,smoothstep(.0,.26,aP.x))*(1.+hitBy(aP.x)*4.);sd=aC.a;gl_PointSize=clamp(aP.w*uScale*s.z*2.,2.,900.);}`, `#version 300 es
+void main(){vec3 s=place(aP.x,aP.y,aP.z);gl_Position=clip(s.xy);col=aC.rgb*uGain*smoothstep(.05,.7,uIn)*mix(.42,1.,smoothstep(.0,.26,aP.x));sd=aC.a;gl_PointSize=clamp(aP.w*uScale*s.z*2.,2.,900.);}`, `#version 300 es
 precision highp float;in vec3 col;in float sd;out vec4 o;uniform float uTilt,uT;${NOISE}
 void main(){vec2 p=gl_PointCoord*2.-1.;p.y/=.42+.58*cos(uTilt)+.12;float d=dot(p,p);if(d>1.)discard;float a=sd*TAU_;mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a));
  vec2 q=m*p*1.7+sd*57.+uT*vec2(.05,.03)*(sd-.5);float n=n2(q*1.6)*.55+n2(q*3.7+4.)*.3+n2(q*8.1+9.)*.15;float f=(1.-d);f*=f;o=vec4(col*f*pow(smoothstep(.24,.8,n+f*.12),1.5)*1.7,1);}`.replace('TAU_', '6.2831853')],
@@ -92,11 +91,11 @@ precision highp float;in vec2 uv;out vec4 o;uniform sampler2D uA;uniform vec2 uS
 void main(){vec3 c=s(vec2(-1,0))+s(vec2(1,0))+s(vec2(0,-1))+s(vec2(0,1));c+=2.*(s(vec2(-.5,.5))+s(vec2(.5,.5))+s(vec2(.5,-.5))+s(vec2(-.5,-.5)));o=vec4(c/12.*uGain,1);}`],
     // 收尾：辉光、色调、暗角
     end: [FULL, `#version 300 es
-precision highp float;in vec2 uv;out vec4 o;uniform sampler2D uA,uB,uC;uniform float uGlow,uT,uKick,uRays;uniform vec2 uRes,uCore;
+precision highp float;in vec2 uv;out vec4 o;uniform sampler2D uA,uB,uC;uniform float uGlow,uT,uRays;uniform vec2 uRes,uCore;
 vec3 film(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec2 d=uv-.5;float ab=dot(d,d)*(.005+uKick*.05);vec3 c=vec3(texture(uA,uv+d*ab).r,texture(uA,uv).g,texture(uA,uv-d*ab).b)+texture(uB,uv).rgb*uGlow;
+void main(){vec2 d=uv-.5;float ab=dot(d,d)*.005;vec3 c=vec3(texture(uA,uv+d*ab).r,texture(uA,uv).g,texture(uA,uv-d*ab).b)+texture(uB,uv).rgb*uGlow;
  vec2 go=(uCore-uv)/30.;vec2 at=uv+go*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);vec3 ray=vec3(0);float keep=1.;for(int i=0;i<30;i++){vec3 b=texture(uC,at).rgb;ray+=min(max(b-.6,0.),vec3(3.))*keep;keep*=.955;at+=go;}c+=ray/30.*uRays*vec3(.75,.92,1.15);
- vec2 e=(uv-uCore)*vec2(uRes.x/uRes.y,1.);c+=vec3(.25,.7,1.)*exp(-abs(e.y)*95.)*exp(-abs(e.x)*2.6)*(.34+uKick*1.6);
+ vec2 e=(uv-uCore)*vec2(uRes.x/uRes.y,1.);c+=vec3(.25,.7,1.)*exp(-abs(e.y)*95.)*exp(-abs(e.x)*2.6)*.34;
  float v=1.-dot(d,d)*.75;float g=fract(sin(dot(gl_FragCoord.xy+uT,vec2(12.9898,78.233)))*43758.5453)-.5;
  o=vec4(film(c*1.05)*v+g/255.,1);}`],
   }
@@ -154,7 +153,7 @@ void main(){vec2 d=uv-.5;float ab=dot(d,d)*(.005+uKick*.05);vec3 c=vec3(texture(
       programs[name] = { program, at }
     }
     const blank = gl.createVertexArray(), sets = {}
-    let level = 0, quality = 1, W = 0, H = 0, main, low, shade, deep, chain = [], clock = 0, spin = 0, open = 0, hurry = false, rush = 0, wave = -1, kick = 0, waves = 0, row = 0, beat = 9, meteors = [], nextMeteor = 1.2, shower = 7, nova = null, fallen = 0, nextNova = 9, now = { x: 0, y: 0 }, aim = { x: 0, y: 0 }
+    let level = 0, quality = 1, W = 0, H = 0, main, low, shade, deep, chain = [], clock = 0, spin = 0, open = 0, hurry = false, rush = 0, row = 0, meteors = [], nextMeteor = 1.2, shower = 7, nova = null, fallen = 0, nextNova = 9, now = { x: 0, y: 0 }, aim = { x: 0, y: 0 }
     const view = { x: 0.5, y: 0.6, size: 0.47 }, eye = { ...view }
 
     function load(next) {
@@ -187,8 +186,8 @@ void main(){vec2 d=uv-.5;float ab=dot(d,d)*(.005+uKick*.05);vec3 c=vec3(texture(
     }
     const shift = () => ({ x: -now.x * W * 0.018, y: -now.y * H * 0.02 }), tiltNow = () => 0.74 + now.y * 0.17, rollNow = () => -0.3 + now.x * 0.035
     function camera(at, k = 1) {
-      gl.uniform2f(at.uCenter, (eye.x * W + shift().x) * k, (eye.y * H + shift().y) * k); gl.uniform1f(at.uScale, eye.size * Math.min(W, H * 1.55) * k * (1 + kick * 0.05))
-      gl.uniform1f(at.uSpin, spin); gl.uniform1f(at.uTilt, tiltNow()); gl.uniform1f(at.uYaw, now.x * 0.26); gl.uniform1f(at.uRoll, rollNow()); gl.uniform1f(at.uWave, wave); gl.uniform1f(at.uIn, open); if (at.uT) gl.uniform1f(at.uT, clock)
+      gl.uniform2f(at.uCenter, (eye.x * W + shift().x) * k, (eye.y * H + shift().y) * k); gl.uniform1f(at.uScale, eye.size * Math.min(W, H * 1.55) * k)
+      gl.uniform1f(at.uSpin, spin); gl.uniform1f(at.uTilt, tiltNow()); gl.uniform1f(at.uYaw, now.x * 0.26); gl.uniform1f(at.uRoll, rollNow()); gl.uniform1f(at.uIn, open); if (at.uT) gl.uniform1f(at.uT, clock)
     }
     const points = (name, set, to, k, gain) => { const at = use(name, to); camera(at, k); gl.uniform1f(at.uGain, gain); if (at.uPx) gl.uniform1f(at.uPx, Math.max(0.8, H / 1000)); gl.bindVertexArray(sets[set].vao); gl.drawArrays(gl.POINTS, 0, sets[set].count) }
 
@@ -199,7 +198,7 @@ void main(){vec2 d=uv-.5;float ab=dot(d,d)*(.005+uKick*.05);vec3 c=vec3(texture(
     }
 
     function draw(dt) {
-      kick *= Math.exp(-dt * 2.1); if (wave >= 0) { wave += dt * 0.95; if (wave > 1.7) wave = -1 } rush += ((hurry ? 1 : 0) - rush) * Math.min(1, dt * 1.2); clock += dt; spin -= dt * (0.022 + rush * 0.2); open = Math.min(1, open + dt / 3.2)
+      rush += ((hurry ? 1 : 0) - rush) * Math.min(1, dt * 1.2); clock += dt; spin -= dt * (0.022 + rush * 0.2); open = Math.min(1, open + dt / 3.2)
       for (const key of ['x', 'y', 'size']) eye[key] += (view[key] - eye[key]) * Math.min(1, dt * 3)
       now.x += (aim.x - now.x) * Math.min(1, dt * 2.2); now.y += (aim.y - now.y) * Math.min(1, dt * 2.2)
       // 气体和尘埃本来就糊，用一半分辨率
@@ -215,18 +214,15 @@ void main(){vec2 d=uv-.5;float ab=dot(d,d)*(.005+uKick*.05);vec3 c=vec3(texture(
       const fair = Math.max(0.4, Math.min(1.25, (eye.size * Math.min(W, H * 1.55) / 655) ** 2 / Math.max(0.8, H / 1000) ** 1.2)) / Math.max(0.35, level) ** 0.6
       points('star', 'old', main, 1, fair)
       { const scale = eye.size * Math.min(W, H * 1.55), up = Math.cos(tiltNow()), roll = rollNow(), dir = [Math.sin(roll) * -1 * -1, Math.cos(roll)], core = [eye.x * W + shift().x, eye.y * H + shift().y], grow = Math.max(0, Math.min(1, open * 2.4 - 1)), at = use('jet', main); gl.bindVertexArray(blank); gl.uniform1f(at.uT, clock)
-        for (const side of [1, -1]) { gl.uniform2f(at.uFrom, ...core); gl.uniform2f(at.uDir, dir[0] * side, dir[1] * side); gl.uniform1f(at.uLen, scale * up * 1.25 * grow * (1 + kick * 0.5)); gl.uniform1f(at.uWide, scale * 0.24); gl.uniform1f(at.uPower, (side > 0 ? 1 : 0.55) * grow * (1.25 + rush * 0.7 + kick * 1.6)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4) } }
+        for (const side of [1, -1]) { gl.uniform2f(at.uFrom, ...core); gl.uniform2f(at.uDir, dir[0] * side, dir[1] * side); gl.uniform1f(at.uLen, scale * up * 1.25 * grow); gl.uniform1f(at.uWide, scale * 0.24); gl.uniform1f(at.uPower, (side > 0 ? 1 : 0.55) * grow * (1.25 + rush * 0.7)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4) } }
       gl.blendFunc(gl.ZERO, gl.SRC_COLOR); overlay(shade)
       gl.blendFunc(gl.ONE, gl.ONE); points('star', 'young', main, 1, Math.sqrt(fair))
-      { const at = use('ring', main); camera(at); gl.bindVertexArray(sets.ring.vao); const show = Math.max(0, open * 2 - 1); [[0.1, 0, 0.03], [0.16, 90, -0.02], [0.3, 0, 0.012], [0.3, 180, 0.012]].forEach(([a, dash, turn], i) => { gl.uniform4f(at.uCol, 0.16, 0.85, 1, a * show); gl.uniform1f(at.uDash, dash); gl.uniform1f(at.uTurn, clock * turn); gl.uniform1f(at.uGrow, 1); gl.drawArrays(gl.LINE_STRIP, i * 361, 361) })
-        if (wave >= 0) for (let i = 0; i < 9; i++) { gl.uniform4f(at.uCol, 0.5, 0.95, 1, 2.6 * Math.max(0, 1 - wave * 0.62) * (1 - i / 9)); gl.uniform1f(at.uDash, 0); gl.uniform1f(at.uGrow, Math.max(0.01, wave * 0.95 - i * 0.004) / 0.98); gl.drawArrays(gl.LINE_STRIP, 361, 361) } }
+      { const at = use('ring', main); camera(at); gl.bindVertexArray(sets.ring.vao); const show = Math.max(0, open * 2 - 1); [[0.1, 0, 0.03], [0.16, 90, -0.02], [0.3, 0, 0.012], [0.3, 180, 0.012]].forEach(([a, dash, turn], i) => { gl.uniform4f(at.uCol, 0.16, 0.85, 1, a * show); gl.uniform1f(at.uDash, dash); gl.uniform1f(at.uTurn, clock * turn); gl.uniform1f(at.uGrow, 1); gl.drawArrays(gl.LINE_STRIP, i * 361, 361) }) }
       // 流星，隔一阵来一小阵流星雨
       nextMeteor -= dt * (1 + rush * 4); shower -= dt
       if (nextMeteor < 0 && open > 0.6) { spawn(); nextMeteor = shower < 0 && shower > -3 ? 0.07 + Math.random() * 0.16 : 0.5 + Math.random() * 1.5; if (shower < -3) shower = 13 + Math.random() * 14 }
       meteors = meteors.filter(one => (one.age += dt) < one.life)
       if (meteors.length) { const at = use('meteor', main); gl.bindVertexArray(blank); for (const one of meteors) { const t = one.age / one.life, go = one.age * one.speed; gl.uniform2f(at.uHead, one.x + one.dir[0] * go, one.y + one.dir[1] * go); gl.uniform2f(at.uDir, ...one.dir); gl.uniform1f(at.uLen, one.len * Math.min(1, t * 3)); gl.uniform1f(at.uWide, one.wide); gl.uniform1f(at.uLife, Math.min(1, t * 6) * (1 - t) ** 0.7); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4) } }
-      // 每隔一阵，核心自己搏动一次
-      beat -= dt; if (beat < 0 && open === 1) { beat = 13 + Math.random() * 9; if (wave < 0) { wave = 0; waves++; kick = Math.max(kick, 0.45) } }
       nextNova -= dt; if (nextNova < 0) { nova = { r: 0.3 + Math.random() * 0.6, a: Math.random() * TAU, age: 0 }; nextNova = 8 + Math.random() * 11 }
       if (nova) { nova.age += dt; if (nova.age > 5) nova = null; else { const at = use('nova', main); camera(at); gl.uniform2f(at.uAt, nova.r, nova.a); gl.uniform1f(at.uSize, H * 0.17); gl.uniform1f(at.uAge, nova.age); gl.bindVertexArray(blank); gl.drawArrays(gl.POINTS, 0, 1) } }
       // 辉光：一层层缩小，再一层层叠回来
@@ -234,18 +230,19 @@ void main(){vec2 d=uv-.5;float ab=dot(d,d)*(.005+uKick*.05);vec3 c=vec3(texture(
       let from = main; chain.forEach((to, i) => { const at = use('down', to); read(0, at.uA, from); gl.uniform2f(at.uStep, 0.5 / to.w, 0.5 / to.h); gl.uniform1f(at.uCut, i === 0 ? 0.46 : 0); fill(); from = to })
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE)
       for (let i = chain.length - 1; i > 0; i--) { const at = use('up', chain[i - 1]); read(0, at.uA, chain[i]); gl.uniform2f(at.uStep, 1 / chain[i].w, 1 / chain[i].h); gl.uniform1f(at.uGain, 0.82); fill() }
-      gl.disable(gl.BLEND); const at = use('end', null); read(0, at.uA, main); read(1, at.uB, chain[0]); read(2, at.uC, chain[2]); gl.uniform1f(at.uGlow, 0.6 + rush * (0.35 + 0.14 * Math.sin(clock * 3)) + kick * 0.22); gl.uniform1f(at.uKick, kick); gl.uniform1f(at.uRays, 0.8 + rush * 0.3 + kick * 0.7); gl.uniform2f(at.uCore, eye.x + shift().x / W, eye.y + shift().y / H); gl.uniform1f(at.uT, clock % 10); fill()
+      gl.disable(gl.BLEND); const at = use('end', null); read(0, at.uA, main); read(1, at.uB, chain[0]); read(2, at.uC, chain[2]); gl.uniform1f(at.uGlow, 0.6 + rush * 0.35); gl.uniform1f(at.uRays, 0.8 + rush * 0.3); gl.uniform2f(at.uCore, eye.x + shift().x / W, eye.y + shift().y / H); gl.uniform1f(at.uT, clock % 10); fill()
     }
     return {
       canvas, view, resize, draw,
       get size() { return [W, H] },
       detail(points_, sharp) { load(points_); if (sharp !== quality) { quality = sharp; W = 0 } },
-      busy(on) { hurry = on }, look(x, y) { aim = { x, y } }, replay() { open = 0; nextMeteor = 1.6 }, burst(power = 1) { wave = 0; kick = Math.max(kick, power); shower = -0.01; nextMeteor = 0.3 },
+      busy(on) { hurry = on }, look(x, y) { aim = { x, y } }, replay() { open = 0; nextMeteor = 1.6 }, /** 马上来一阵流星雨 */ rain() { shower = -0.01; nextMeteor = 0.3 },
       /** 星系上某一点现在在屏幕的哪里（0 到 1，左上角为原点），标注用 */
       where(r, th, h = 0) { const a = th + spin, yaw = now.x * 0.26, roll = rollNow(), tilt = tiltNow(); let x = r * Math.cos(a), z = r * Math.sin(a); [x, z] = [x * Math.cos(yaw) + z * Math.sin(yaw), -x * Math.sin(yaw) + z * Math.cos(yaw)]; const y = h * Math.cos(tilt) + z * Math.sin(tilt), k = 3 / (3 - h * Math.sin(tilt) + z * Math.cos(tilt)) * eye.size * Math.min(W, H * 1.55); return [(eye.x * W + shift().x + (x * Math.cos(roll) - y * Math.sin(roll)) * k) / W, 1 - (eye.y * H + shift().y + (x * Math.sin(roll) + y * Math.cos(roll)) * k) / H] },
       /** 下一颗星：编号、离核心多远、方位、亮度 */
       sample() { const list = sets.young?.list; if (!list) return [0, 0, 0, 0]; row = (row + 97) % (list.length / 8); const i = row * 8; return [row, list[i], list[i + 1] + spin, (list[i + 4] + list[i + 5] + list[i + 6]) / 3] },
-      get facts() { return { stars: ['old', 'young', 'far'].reduce((sum, name) => sum + (sets[name]?.count ?? 0), 0), turn: ((-spin / TAU * 360) % 360 + 360) % 360, fallen, open, waves, meteors: meteors.map(one => [(one.x + one.dir[0] * one.age * one.speed) / W, 1 - (one.y + one.dir[1] * one.age * one.speed) / H]), pulse: 0.16 + kick * 0.7 + rush * 0.3 + 0.05 * Math.sin(clock * 5.1) + 0.04 * Math.sin(clock * 11.7) } },
+      /** 星系旋开了多少，0 到 1 */
+      get open() { return open },
       finish() { gl.finish() },
       free() { gl.getExtension('WEBGL_lose_context')?.loseContext() },
     }
