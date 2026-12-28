@@ -1,5 +1,5 @@
 /* 对话页的运算光环：正文外面套一圈转动的数据环，AI 每派一件活，就有一道光从环的这头沿线跑到那头。
- * 平时也一直在动。鼠标靠近会亮、会从那里派线，划动和滚动能带着它转，点一下有波纹，打字会弹跳。
+ * 平时也一直在动。怎么动由程序定，不理会鼠标移动和点击；只有滚对话会慢慢带着它转，打字会轻轻弹一下。
  * 环上的字和格子都来自真实的回答、工具调用和用量。
  * 画面构思受 HALOFLUX 启发（作者 Ryder191，https://github.com/Ryder191/haloflux），代码是另写的。 */
 (function () {
@@ -7,28 +7,26 @@
   const TAU = Math.PI * 2, BAND = 124, ROWS = 4096, K = 2, NET = 230, LIVE = 90, SEG = 44
   const FULL = '#version 300 es\nout vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}'
   const FIELD = `#version 300 es
-precision highp float;in vec2 uv;out vec4 o;uniform vec2 uRes,uC,uCol;uniform vec2 uTilt,uMouse;uniform vec3 uRip[6];uniform float uIn,uOut,uSpin,uT,uPow,uPx,uFlash,uNear,uHop;uniform vec3 uHit[10];uniform sampler2D uTape;
+precision highp float;in vec2 uv;out vec4 o;uniform vec2 uRes,uC,uCol;uniform float uIn,uOut,uSpin,uT,uPow,uPx,uFlash,uHop;uniform vec3 uHit[10];uniform sampler2D uTape;
 vec3 spec(float x){x=fract(x)*4.;vec3 a=vec3(.24,.58,1.),b=vec3(.54,.38,1.),c=vec3(1.,.36,.64),d=vec3(1.,.82,.62);float k=smoothstep(0.,1.,fract(x));return x<1.?mix(a,b,k):x<2.?mix(b,c,k):x<3.?mix(c,d,k):mix(d,a,k);}
-void main(){vec2 f=vec2(uv.x,1.-uv.y)*uRes,p=f-uC;float wave=0.;for(int i=0;i<6;i++){if(uRip[i].z<0.)continue;vec2 q=f-uRip[i].xy;float d=length(q),g=(d-uRip[i].z*980.)/46.;float w=exp(-g*g)*exp(-uRip[i].z*2.1);wave+=w;p-=q/max(d,1.)*w*26.;}
- p/=max(.35,1.+dot(p,uTilt)/1500.);p/=1.+uHop*.03;float r=length(p),a=atan(p.y,p.x);vec3 c=vec3(0);float hit=0.;for(int i=0;i<10;i++){float d=abs(a-uHit[i].x);d=min(d,6.2831853-d);hit+=uHit[i].z*smoothstep(uHit[i].y+.012,uHit[i].y,d);}
- float near=exp(-dot(f-uMouse,f-uMouse)/(190.*190.))*uNear;
+void main(){vec2 f=vec2(uv.x,1.-uv.y)*uRes,p=f-uC;p/=1.+uHop*.03;float r=length(p),a=atan(p.y,p.x);vec3 c=vec3(0);float hit=0.;for(int i=0;i<10;i++){float d=abs(a-uHit[i].x);d=min(d,6.2831853-d);hit+=uHit[i].z*smoothstep(uHit[i].y+.012,uHit[i].y,d);}
  vec3 white=vec3(1.),gold=spec(a/6.2831853*2.+uT*.035-r*.0006);
  if(r>uIn-6.&&r<uOut+10.){float v=(r-uIn)/(uOut-uIn);bool right=p.x>0.;
   float y=right?a:3.14159265-a;y=fract((y+(right?-uSpin:uSpin))/6.2831853);
-  if(v>0.&&v<1.){vec4 t=texture(uTape,vec2(right?v:1.-v,y));float edge=smoothstep(0.,.05,v)*smoothstep(1.,.95,v);float lum=max(t.r,max(t.g,t.b));vec3 ink=t.r-t.b>.3?t.rgb:lum*mix(gold*1.15,white,smoothstep(.72,1.,lum)*.72);c+=ink*edge*(.32+.85*uPow+uFlash*.8+near*1.5+wave*1.6+hit*1.5);c+=gold*edge*(near*.1+wave*.16+hit*.17);c+=gold*.012*(.4+uPow);}
+  if(v>0.&&v<1.){vec4 t=texture(uTape,vec2(right?v:1.-v,y));float edge=smoothstep(0.,.05,v)*smoothstep(1.,.95,v);float lum=max(t.r,max(t.g,t.b));vec3 ink=t.r-t.b>.3?t.rgb:lum*mix(gold*1.15,white,smoothstep(.72,1.,lum)*.72);c+=ink*edge*(.32+.85*uPow+uFlash*.8+hit*1.5);c+=gold*edge*hit*.17;c+=gold*.012*(.4+uPow);}
   float s=(a-uSpin)*r;float tooth=step(.5,fract(s/7.))*smoothstep(1.5,.0,abs(r-uOut-3.)-2.);float mark=step(.93,fract(s/84.))*step(abs(r-uIn+3.),4.);
   float rim=exp(-abs(r-uOut)*.9)+exp(-abs(r-uIn)*1.1)*.7;float glint=pow(.5+.5*cos(a*2.-uT*.7+uSpin*2.),10.);
-  c+=mix(gold,white,glint)*(rim*(.3+.8*uPow+near*1.3+wave*1.4+hit*2.2)+tooth*.34*(.4+uPow)+mark*.7*(.4+uPow));}
- if(r>uOut)c+=gold*exp(-(r-uOut)/34.)*(.05+.1*uPow+uFlash*.2+near*.25);
- c+=gold*wave*.2;
+  c+=mix(gold,white,glint)*(rim*(.3+.8*uPow+hit*2.2)+tooth*.34*(.4+uPow)+mark*.7*(.4+uPow));}
+ if(r>uOut)c+=gold*exp(-(r-uOut)/34.)*(.05+.1*uPow+uFlash*.2);
  // 正文那一列不画
  float text=smoothstep(uCol.x-46.,uCol.x+6.,f.x)*smoothstep(uCol.y+46.,uCol.y-6.,f.x);c*=1.-text*.96;
- o=vec4(1.-exp(-c*1.35),0.);}`
+ // 透明度要跟着亮度给，写成零的话有的显卡会整圈不显示
+ c=1.-exp(-c*1.35);o=vec4(c,max(c.r,max(c.g,c.b)));}`
   // 圈里的连线：两头钉在环上，中间弯过去。from 到 to 是已经接通的一段，head 是正在跑的光点
   const LINE = [`#version 300 es
-precision highp float;layout(location=0)in vec4 aEnds;layout(location=1)in vec4 aForm;layout(location=2)in vec4 aRun;uniform vec2 uRes,uC,uTilt;uniform float uIn,uHop;out float t,side,wide;out vec2 at;flat out vec4 run;flat out vec2 span;flat out float base;
+precision highp float;layout(location=0)in vec4 aEnds;layout(location=1)in vec4 aForm;layout(location=2)in vec4 aRun;uniform vec2 uRes,uC;uniform float uIn,uHop;out float t,side,wide;out vec2 at;flat out vec4 run;flat out vec2 span;flat out float base;
 vec2 bend(float u){vec2 a=vec2(cos(aEnds.x),sin(aEnds.x))*uIn*aEnds.y,b=vec2(cos(aEnds.z),sin(aEnds.z))*uIn*aEnds.w,d=b-a;vec2 m=(a+b)*.5*.55+vec2(-d.y,d.x)*aForm.x;return mix(mix(a,m,u),mix(m,b,u),u);}
-void main(){t=float(gl_VertexID>>1)/${SEG}.;side=float(gl_VertexID&1)*2.-1.;vec2 p=bend(t),n=normalize(bend(min(1.,t+.01))-bend(max(0.,t-.01)));wide=aForm.y;p+=vec2(-n.y,n.x)*side*(wide+5.);p*=1.+uHop*.03;p/=max(.35,1.-dot(p,uTilt)/1500.);p+=uC;at=p;run=aRun;span=aForm.zw;base=aEnds.x*.21+aEnds.z*.13;gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,0,1);}`, `#version 300 es
+void main(){t=float(gl_VertexID>>1)/${SEG}.;side=float(gl_VertexID&1)*2.-1.;vec2 p=bend(t),n=normalize(bend(min(1.,t+.01))-bend(max(0.,t-.01)));wide=aForm.y;p+=vec2(-n.y,n.x)*side*(wide+5.);p*=1.+uHop*.03;p+=uC;at=p;run=aRun;span=aForm.zw;base=aEnds.x*.21+aEnds.z*.13;gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,0,1);}`, `#version 300 es
 precision highp float;in float t,side,wide;in vec2 at;flat in vec4 run;flat in vec2 span;flat in float base;out vec4 o;uniform vec2 uCol;uniform float uT;
 vec3 spec(float x){x=fract(x)*4.;vec3 a=vec3(.24,.58,1.),b=vec3(.54,.38,1.),c=vec3(1.,.36,.64),d=vec3(1.,.82,.62);float k=smoothstep(0.,1.,fract(x));return x<1.?mix(a,b,k):x<2.?mix(b,c,k):x<3.?mix(c,d,k):mix(d,a,k);}
 void main(){float d=abs(side)*(wide+5.);float core=smoothstep(wide*.5+.9,wide*.5-.2,d),glow=exp(-d*d/(wide*wide*2.+6.));
@@ -36,7 +34,7 @@ void main(){float d=abs(side)*(wide+5.);float core=smoothstep(wide*.5+.9,wide*.5
  float on=smoothstep(span.x-.004,span.x+.004,t)*smoothstep(span.y+.004,span.y-.004,t);float flow=run.w>0.?.45+.55*smoothstep(.35,.5,fract(t*16.-uT*run.w)):1.;
  vec3 l=c*core*on*flow*run.y;
  if(run.x>-.5){float back=run.x>2.?-1.:1.,h=run.x>2.?run.x-3.:run.x;float k=(h-t)*back;float tail=k>0.?exp(-k*11.):exp(k*160.);l+=mix(c,white,tail*tail*.75)*(core*1.7+glow*.7)*tail*(.35+run.y*1.6);l+=mix(c,white,.7)*glow*exp(-k*k*5200.)*(.5+run.y*2.);}
- float text=smoothstep(uCol.x-50.,uCol.x+16.,at.x)*smoothstep(uCol.y+50.,uCol.y-16.,at.x);o=vec4(1.-exp(-l*(1.-text*.86)*1.4),0.);}`]
+ float text=smoothstep(uCol.x-50.,uCol.x+16.,at.x)*smoothstep(uCol.y+50.,uCol.y-16.,at.x);l=1.-exp(-l*(1.-text*.86)*1.4);o=vec4(l,max(l.r,max(l.g,l.b)));}`]
 
   function create(canvas) {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true }); if (!gl) throw new Error('显卡不支持')
@@ -74,7 +72,7 @@ void main(){float d=abs(side)*(wide+5.);float core=smoothstep(wide*.5+.9,wide*.5
     }
 
     // ---- 不匀速的节拍：急停、冲刺、慢漂、倒退一下 ----
-    let W = 0, H = 0, box = { x: 0, y: 0, half: 400, k: 1 }, clock = 0, spin = Math.random() * TAU, speed = 0, target = 0, until = 0, power = 0, busy = false, flash = 0, wait = 0, sweep = 0, push = 0, hop = 0, spark = 0, live = [], hits = [], pending = new Map(), mouse = { x: -9999, y: -9999, near: 0, want: 0, last: null }, tilt = [0, 0], ripples = Array.from({ length: 6 }, () => [0, 0, -1]), nextRipple = 0
+    let W = 0, H = 0, box = { x: 0, y: 0, half: 400, k: 1 }, clock = 0, spin = Math.random() * TAU, speed = 0, target = 0, until = 0, power = 0, busy = false, flash = 0, wait = 0, sweep = 0, push = 0, hop = 0, spark = 0, live = [], hits = [], pending = new Map()
     const pace = [['stop', 0, 0.22, 0.5], ['sprint', 2.1, 0.2, 0.45], ['drift', 0.12, 0.8, 1.9], ['drift', 0.2, 0.6, 1.4], ['back', -0.5, 0.12, 0.26], ['run', 0.7, 0.35, 0.9]]
     // 环是左右对称的：同一块在右边和左边各露一次
     const angle = (slot, left) => { const y = (slot.y + slot.h / 2) / ROWS * TAU; return left ? Math.PI - y + spin : y + spin }, half = slot => slot.h / ROWS * Math.PI
@@ -93,13 +91,11 @@ void main(){float d=abs(side)*(wide+5.);float core=smoothstep(wide*.5+.9,wide*.5
     /** 平时的小活：从一边派到另一边，偶尔就近 */
     function chatter(strong) { const left = Math.random() < 0.5, cross = Math.random() < 0.72; send(choose(left, 0.85), choose(cross ? !left : left, 0.85), { kind: Math.random() < 0.2 ? 1 : 0, fast: 0.9 + Math.random() * 0.9, wide: strong ? 1.1 : 0.7, bright: strong ? 0.5 : 0.24 }) }
 
-    /** 某个方向上露着的那一块 */
-    const pickAt = a => { const left = Math.cos(a) < 0; let best = slots[0], gap = 9; for (const slot of slots) { const d = Math.abs(near(angle(slot, left) - a)); if (d < gap) { gap = d; best = slot } } return { slot: best, left } }
     const radius = () => Math.max(box.half + 34, Math.min(H * 0.52, box.half + 150))
     return {
       resize(w, h, place) { const k = place.k; if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k) } W = w; H = h; box = place },
       facts(next) { Object.assign(facts, next) },
-      fill() { slots.forEach(redraw) },
+      fill() { slots.forEach(slot => redraw(slot)) },
       busy(on) { busy = on; if (on) { flash = 1; for (let i = 0; i < 9; i++) send(DOOR, choose(i % 2 === 0, 0.8), { kind: i % 3 ? 0 : 1, fast: 1.1 + i * 0.07, wide: 1.3, bright: 0.7 }) } else { for (const one of live) one.hold = false; pending.clear(); flash = 0.5; for (let i = 0; i < 6; i++) send(choose(i % 2 === 0, 0.8), DOOR, { kind: 1, fast: 1.3, wide: 1.2, bright: 0.6 }) } },
       /** 派出一次工具调用：左边 → 右边固定的那一段（同一个工具总去差不多的地方） */
       call(tool) { let seed = 0; for (const c of tool.name) seed = (seed * 31 + c.charCodeAt(0)) % 997; pending.set(tool.id, send(choose(true, 0.5), choose(false, 0.62, (seed / 997 + Math.random() * 0.12) % 1), { kind: 1, fast: 1.9, wide: 2.2, bright: 1, hold: true, card: tool, id: tool.id })); flash = Math.max(flash, 0.35) },
@@ -111,25 +107,16 @@ void main(){float d=abs(side)*(wide+5.);float core=smoothstep(wide*.5+.9,wide*.5
       agent() { for (let i = 0; i < 6; i++) send(choose(true, 0.4), choose(false, 0.85), { kind: 1, fast: 1.5, wide: 1.8, bright: 0.9 }); flash = 0.8 },
       flash(v) { flash = Math.max(flash, v) },
       swing() { sweep = TAU; flash = 0.6 },
-      /** 鼠标在画布里的位置。离环越近反应越大；绕着环划动会带着它转 */
-      mouse(x, y) {
-        const dx = x - box.x, dy = y - box.y, r = Math.hypot(dx, dy), mid = radius() + BAND / 2, a = Math.atan2(dy, dx); mouse.want = Math.exp(-(((r - mid) / 210) ** 2))
-        if (mouse.last !== null && mouse.want > 0.12) { let d = a - mouse.last; d -= Math.round(d / TAU) * TAU; push += Math.max(-0.5, Math.min(0.5, d)) * mouse.want * 5.5 }
-        mouse.last = a; mouse.x = x; mouse.y = y
-      },
-      away() { mouse.want = 0; mouse.last = null },
-      click(x, y) { ripples[nextRipple++ % 6] = [x, y, 0]; const a = Math.atan2(y - box.y, x - box.x); const from = pickAt(a); for (let i = 0; i < 8; i++) send(from, choose(from.left ? i > 1 : i < 2, 0.9), { kind: i % 2, fast: 1.3 + i * 0.08, wide: 1.4, bright: 0.75 }); touchDown(from, 1); hop = 1; flash = Math.max(flash, 0.5) },
-      push(v) { push = Math.max(-7, Math.min(7, push + v)) },
+      /** 滚对话：带着环慢慢转，停手就慢下来。每秒最多转大约二十度 */
+      push(v) { push = Math.max(-0.36, Math.min(0.36, push + v)) },
+      /** 打字：弹一下，从输入框送一小点光进环里 */
       tap() { hop = Math.min(1, hop + 0.55); send(DOOR, choose(Math.random() < 0.5, 0.9), { fast: 2, wide: 1, bright: 0.5 }) },
       draw(dt) {
         clock += dt; power += ((busy ? 1 : 0.42) - power) * Math.min(1, dt * (busy ? 2.4 : 0.75)); flash *= Math.exp(-dt * 3)
         if (clock > until) { const [, v, a, b] = pace[Math.floor(Math.random() * pace.length)]; target = v; until = clock + a + Math.random() * (b - a); if (v > 1) chatter(busy) }
-        speed += (target - speed) * Math.min(1, dt * 11); const turn = sweep * Math.min(1, dt * 3.4); sweep -= turn; push *= Math.exp(-dt * 1.35); spin += dt * (speed * power * 0.5 + 0.03 + push) + turn; hop *= Math.exp(-dt * 7); mouse.near += (mouse.want - mouse.near) * Math.min(1, dt * 9)
-        const lean = mouse.last === null ? [0, 0] : [(mouse.x - box.x) / W * 0.85, (mouse.y - box.y) / H * 0.6]; tilt = tilt.map((v, i) => v + (lean[i] - v) * Math.min(1, dt * 4)); for (const one of ripples) if (one[2] >= 0) { one[2] += dt; if (one[2] > 2.4) one[2] = -1 }
+        speed += (target - speed) * Math.min(1, dt * 11); const turn = sweep * Math.min(1, dt * 3.4); sweep -= turn; push *= Math.exp(-dt * 1.8); hop *= Math.exp(-dt * 7); spin += dt * (speed * power * 0.5 + 0.03 + push) + turn
         if (!busy && clock > spark) { spark = clock + 0.16 + Math.random() * 0.5; chatter(false) }
         if (busy && clock > spark) { spark = clock + 0.08 + Math.random() * 0.2; chatter(Math.random() < 0.3) }
-        if (mouse.near > 0.35 && Math.random() < dt * 7) { const from = pickAt(Math.atan2(mouse.y - box.y, mouse.x - box.x)); send(from, choose(!from.left, 0.9), { kind: 1, fast: 1.7, wide: 1.2, bright: 0.65 }) }
-        if (Math.abs(push) > 1.6 && Math.random() < dt * 14) chatter(true)
         if (clock > wait) { wait = clock + (busy ? 0.05 + Math.random() * 0.12 : 0.14 + Math.random() * 0.22); const slot = slots[Math.floor(Math.random() * slots.length)]; if (!(slot.keep > clock)) redraw(slot) }
         // ---- 推进每条线 ----
         let count = 0; const put = (a, b, k, wide, from, to, head, bright, kind, flow) => { if (count < NET + LIVE) packed.set([a[0], a[1], b[0], b[1], k, wide, from, to, head, bright, kind, flow], count++ * 12) }
@@ -144,8 +131,8 @@ void main(){float d=abs(side)*(wide+5.);float core=smoothstep(wide*.5+.9,wide*.5
         })
         hits = hits.filter(one => (one.age += dt) < 1.5); const marks = new Float32Array(30); hits.forEach((one, i) => { const a = near(angle(one.end.slot, one.end.left)); marks.set([a, half(one.end.slot), one.strength * (1 - one.age / 1.5) ** 1.5], i * 3) }); for (const one of pending.values()) if (one.landed && hits.length < 10) { const i = Math.min(9, hits.length); marks.set([near(angle(one.b.slot, one.b.left)), half(one.b.slot), 0.6 + 0.3 * Math.sin(clock * 9)], i * 3) }
         const inner = radius(); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND)
-        const set = (at, all) => { for (const [name, value] of Object.entries(all)) if (at[name]) Array.isArray(value) ? gl.uniform2f(at[name], ...value) : gl.uniform1f(at[name], value) }, shared = { uRes: [W, H], uC: [box.x - tilt[0] * 34, box.y - tilt[1] * 26], uTilt: tilt, uMouse: [mouse.x, mouse.y], uNear: mouse.near, uHop: hop, uCol: [box.x - box.half, box.x + box.half], uIn: inner, uOut: inner + BAND, uSpin: spin, uT: clock, uPow: power }
-        gl.useProgram(field.program); set(field.at, { ...shared, uFlash: flash }); gl.uniform3fv(field.at['uHit[0]'], marks); gl.uniform3fv(field.at['uRip[0]'], ripples.flat()); gl.uniform1i(field.at.uTape, 0); gl.bindVertexArray(blank); gl.drawArrays(gl.TRIANGLES, 0, 3)
+        const set = (at, all) => { for (const [name, value] of Object.entries(all)) if (at[name]) Array.isArray(value) ? gl.uniform2f(at[name], ...value) : gl.uniform1f(at[name], value) }, shared = { uRes: [W, H], uC: [box.x, box.y], uHop: hop, uCol: [box.x - box.half, box.x + box.half], uIn: inner, uOut: inner + BAND, uSpin: spin, uT: clock, uPow: power }
+        gl.useProgram(field.program); set(field.at, { ...shared, uFlash: flash }); gl.uniform3fv(field.at['uHit[0]'], marks); gl.uniform1i(field.at.uTape, 0); gl.bindVertexArray(blank); gl.drawArrays(gl.TRIANGLES, 0, 3)
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(lines.program); set(lines.at, shared); gl.bindVertexArray(threads); gl.bindBuffer(gl.ARRAY_BUFFER, store); gl.bufferSubData(gl.ARRAY_BUFFER, 0, packed.subarray(0, count * 12)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, SEG * 2 + 2, count)
       },
       free() { gl.getExtension('WEBGL_lose_context')?.loseContext() },
