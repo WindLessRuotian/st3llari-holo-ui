@@ -46,7 +46,7 @@
     }
     function focus(spot) {
       if (spot === near) return
-      near = spot; page.toggleAttribute('data-holo-aim', spot !== null); aim.classList.remove('on')
+      near = spot; const room = document.querySelector('[class*="_centerCol"]'); room?.toggleAttribute('data-holo-aim', spot !== null); aim.classList.remove('on')
       if (spot) { aim.style.setProperty('--size', (SIZE[spot.key] ?? 42) + 'px'); void aim.offsetWidth; aim.classList.add('on') }
     }
     function show(spot) {
@@ -84,7 +84,7 @@
       const turn = ((open.th + sky().spin) / Math.PI * 180 % 360 + 360) % 360, text = `${say.far} ${open.r.toFixed(2)}   ${say.turn} ${turn.toFixed(1)}°${open.many ? `   ${say.many} ${open.many}` : ''}`
       if (data.textContent !== text) data.textContent = text
     })
-    return { stop() { cancelAnimationFrame(raf); removeEventListener('pointermove', move); removeEventListener('click', click); removeEventListener('keydown', key); page.removeEventListener('pointerleave', leave); aim.remove(); note.remove() } }
+    return { stop() { cancelAnimationFrame(raf); removeEventListener('pointermove', move); removeEventListener('click', click); removeEventListener('keydown', key); page.removeEventListener('pointerleave', leave); aim.remove(); note.remove(); document.querySelector('[data-holo-aim]')?.removeAttribute('data-holo-aim') } }
   }
   globalThis.HoloChart = { create }
 })()

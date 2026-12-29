@@ -2,9 +2,11 @@
  * 面板是半透明的投影：细亮边、角标、扫描线，后面透出星系。
  * 群星的颜色都走变量，所以大部分是换变量。 */
 
-@property --holo-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-/* 炫彩慢慢流动。一秒挪四下就够，看着连续又不费显卡 */
-@keyframes galaxy-flow { to { background-position: 300% 0; } }
+
+/* 省电的规矩：一直在跑的动画只许动 transform 和 opacity，这两样显卡直接挪，不用重画。
+ * 动渐变、遮罩、阴影会让整块面板每帧重画一遍，别加回来。最外层的变量也别跟着鼠标改，那会让全页重算样式。 */
+@property --holo-tx { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@property --holo-ty { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 
 html[data-holo] {
   --dsw-corner-shape: bevel;
@@ -36,9 +38,6 @@ html[data-holo] :is([data-composer-card], [role='menu'], [role='dialog']), html[
   backdrop-filter: blur(16px) saturate(1.3);
   box-shadow: 0 0 26px -6px var(--halo), inset 0 0 34px -14px var(--halo);
 }
-html[data-holo-scan] [data-composer-card] { animation: holo-sweep 9s linear infinite; }
-html[data-holo-scan] [data-composer-card] { animation-duration: 6s; animation-delay: -2s; }
-@keyframes holo-sweep { 0% { background-position: 0 130%, 0 0, 0 0; } 55%, 100% { background-position: 0 -30%, 0 0, 0 0; } }
 html[data-holo] :is([role='menu'], [role='dialog']) { background-color: var(--pop); animation: holo-open .36s cubic-bezier(.2, .8, .2, 1); }
 /* 弹出来的东西像投影一样，从一条线展开 */
 @keyframes holo-open { 0% { clip-path: inset(49.5% 40%); opacity: .5; filter: brightness(3.4); } 30% { clip-path: inset(49.5% -40px); filter: brightness(3); } 62% { clip-path: inset(-40px); filter: brightness(1.7) drop-shadow(-7px 0 #ff5fa8cc) drop-shadow(7px 0 #59b4ffcc); } 72% { filter: drop-shadow(5px 0 #ff5fa8cc) drop-shadow(-5px 0 #59b4ffcc); } 84% { opacity: .55; filter: none; } 100% { clip-path: inset(-40px); opacity: 1; filter: none; } }
@@ -56,17 +55,17 @@ html[data-holo] button[class*="_panelRow"]:hover::after { transform: none; }
 html[data-holo] button[class*="_newSession"] { border: 1px solid var(--edge-2); background: linear-gradient(90deg, rgba(79, 163, 255, .34), rgba(168, 116, 255, .26) 45%, rgba(255, 108, 171, .2) 80%, transparent); color: var(--dsw-alias-label-primary); }
 html[data-holo] button[class*="_newSession"]:hover { border-color: var(--edge); box-shadow: 0 0 16px -2px var(--halo), inset 0 0 16px -4px var(--halo); }
 
-/* 输入框：点进去有光绕着边跑，AI 干活时变成紫色、跑得快 */
+/* 输入框：点进去亮边慢慢呼吸；AI 干活时呼吸变快，另有一道光绕着边跑（在 hud.js） */
 html[data-holo] [data-composer-card] { position: relative; }
 html[data-holo] [data-composer-card]::before {
   content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; opacity: 0; transition: opacity .3s ease;
-  background: conic-gradient(from var(--holo-angle), transparent 0 45%, #4fa3ff 58%, #a874ff 70%, #ff6cab 82%, #fff 90%, transparent 92%);
+  background: linear-gradient(100deg, #4fa3ff, #a874ff 45%, #ff6cab 80%, #ffd9b0);
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 html[data-holo] [data-composer-card]:focus-within { box-shadow: 0 0 44px -6px var(--halo), inset 0 0 40px -14px var(--halo); }
-html[data-holo] [data-composer-card]:focus-within::before { opacity: 1; animation: holo-run 5s linear infinite; }
-html[data-holo][data-holo-busy] [data-composer-card]::before { opacity: 1; animation: holo-run 1.5s linear infinite; background: conic-gradient(from var(--holo-angle), transparent 0 14%, #a874ff 28%, #ff6cab 42%, #fff 49%, transparent 50% 66%, #4fa3ff 80%, #7fe0ff 94%, #fff 99%, transparent); }
-@keyframes holo-run { to { --holo-angle: 360deg; } }
+html[data-holo] [data-composer-card]:focus-within::before { opacity: 1; animation: holo-breathe 3.6s ease-in-out infinite; }
+@keyframes holo-breathe { 50% { opacity: .45; } }
+html[data-holo][data-holo-busy] [data-composer-card]::before { opacity: 1; animation: holo-breathe 1.1s ease-in-out infinite; }
 html[data-holo] [data-composer-card] button[class*="_primary"] { corner-shape: bevel; border-radius: 9px; }
 html[data-holo] [data-composer-card] button[class*="_primary"]:not(:disabled) { box-shadow: 0 0 18px -2px var(--edge); }
 html[data-holo] :is([data-composer-card] button[class*="_primary"], button[class*="_button"][class*="_primary"]):not(:disabled) { background: linear-gradient(120deg, #4fa3ff, #9a74ff 50%, #ff6cab); color: #fff; }
@@ -79,15 +78,6 @@ html[data-holo-scan] [class*="_sidebarCol"] [class*="_root"]:has(> [class*="_log
   background-image: linear-gradient(180deg, transparent 47%, var(--sweep) 49.95%, var(--edge-3) 50%, transparent 50.02%), linear-gradient(180deg, var(--wash), transparent 34%, transparent 70%, var(--wash)), var(--lines);
   background-size: 100% 420%, 100% 100%, auto; background-repeat: no-repeat, no-repeat, repeat; background-position: 0 130%, 0 0, 0 0;
 }
-html[data-holo-scan] [class*="_sidebarCol"] [class*="_root"]:has(> [class*="_logoRow"])::before { animation: holo-sweep 9s linear infinite; }
-/* 沿着面板边一直跑的光 */
-html[data-holo-scan] [class*="_sidebarCol"] [class*="_root"]:has(> [class*="_logoRow"])::after, html[data-holo-scan]:not([data-holo-home]) [class*="_centerCol"]::after {
-  content: ''; position: absolute; left: 0; top: 0; width: 150px; height: 3px; border-radius: 3px; pointer-events: none; z-index: 2; offset-path: border-box; offset-anchor: 100% 50%; animation: holo-orbit 9s linear infinite;
-  background: linear-gradient(90deg, transparent, #4fa3ff 30%, #b46dff 60%, #ff6cab 82%, #fff); box-shadow: 0 0 14px var(--edge); will-change: offset-distance;
-}
-html[data-holo-scan]:not([data-holo-home]) [class*="_centerCol"]::after { width: 260px; animation-duration: 13s; }
-html[data-holo-scan][data-holo-busy] [class*="_centerCol"]::after { animation-duration: 4s; background: linear-gradient(90deg, transparent, #7f7bff 20%, #ff6cab 60%, #ffd9b0 85%, #fff); box-shadow: 0 0 20px var(--hot); }
-@keyframes holo-orbit { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 /* 切换页面：从中线展开 */
 html[data-holo-shift] [class*="_mainPanel"] { animation: holo-unfold .56s cubic-bezier(.2, .8, .2, 1); }
 html[data-holo-shift]:not([data-holo-home]) [class*="_centerCol"]::before { animation: holo-unfold .5s cubic-bezier(.2, .8, .2, 1); }
@@ -95,8 +85,8 @@ html[data-holo-shift]:not([data-holo-home]) [class*="_centerCol"]::before { anim
 /* 主页的面板朝鼠标倾斜；正在打字时放平 */
 html[data-holo-home][data-holo-scan] [class*="_composerHero"] { transform: perspective(1100px) rotateY(var(--holo-tx, 0deg)) rotateX(var(--holo-ty, 0deg)); transition: transform .25s ease-out; }
 html[data-holo-home][data-holo-scan] [class*="_composerHero"]:focus-within:has([data-composer-input]:not(:empty)):not(:has([data-composer-placeholder])) { transform: perspective(1100px); }
-html[data-holo-home][data-holo-scan] [data-home-greeting] { animation: holo-glitch 7s steps(1) infinite; }
-@keyframes holo-glitch { 0%, 92.5%, 100% { text-shadow: 0 0 26px var(--halo), 0 1px 10px var(--ink); transform: none; } 93% { text-shadow: -4px 0 #ff5fa8, 4px 0 #59b4ff; transform: translateX(2px) skewX(-7deg); } 94% { text-shadow: 3px 0 #ff5fa8, -3px 0 #59b4ff; transform: translateX(-3px); } 95% { text-shadow: 0 0 40px var(--lit); transform: none; opacity: .55; } 96% { text-shadow: -2px 0 #ff5fa8, 2px 0 #59b4ff; opacity: 1; } 97% { text-shadow: 0 0 26px var(--halo); } }
+html[data-holo-home][data-holo-scan] [data-home-greeting].holo-glitch { animation: holo-glitch .4s steps(1); }
+@keyframes holo-glitch { 0%, 100% { text-shadow: 0 0 26px var(--halo), 0 1px 10px var(--ink); transform: none; } 5% { text-shadow: -4px 0 #ff5fa8, 4px 0 #59b4ff; transform: translateX(2px) skewX(-7deg); } 25% { text-shadow: 3px 0 #ff5fa8, -3px 0 #59b4ff; transform: translateX(-3px); } 45% { text-shadow: 0 0 40px var(--lit); transform: none; opacity: .55; } 65% { text-shadow: -2px 0 #ff5fa8, 2px 0 #59b4ff; opacity: 1; } 85% { text-shadow: 0 0 26px var(--halo); } }
 
 /* ---------- 前面：时间、星图标注、发消息的光圈 ---------- */
 .holo-front { position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; font: 11px/1.5 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace; color: var(--dsw-alias-label-secondary); }
@@ -122,7 +112,7 @@ html[data-holo-busy] .holo-card em { color: var(--hot); }
 .holo-note svg { position: absolute; overflow: visible; width: 1px; height: 1px; fill: none; stroke: #c9d4ff; stroke-width: 1.4; filter: drop-shadow(0 0 4px #a874ff); }
 .holo-note.on path { stroke-dasharray: 60; animation: note-line .22s ease-out; } @keyframes note-line { from { stroke-dashoffset: 60; } }
 .holo-note section { position: absolute; box-sizing: border-box; width: 236px; height: 104px; border-radius: 0 10px 0 10px; corner-shape: bevel; background: linear-gradient(90deg, #a874ff, #ff74b0) 100% 100% / 34px 3px no-repeat, linear-gradient(180deg, var(--wash), transparent 40%), var(--lines), rgba(6, 6, 12, .84); }
-.holo-note section::before { content: ''; position: absolute; inset: 0; padding: 1.2px; border-radius: inherit; corner-shape: inherit; background: var(--g) 0 0 / 300% 100%; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: galaxy-flow 22s steps(88) infinite; }
+.holo-note section::before { content: ''; position: absolute; inset: 0; padding: 1.2px; border-radius: inherit; corner-shape: inherit; background: var(--g) 0 0 / 300% 100%; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .holo-note.on section { animation: note-open .42s .12s cubic-bezier(.2, .8, .2, 1) backwards; }
 @keyframes note-open { 0% { clip-path: inset(49% 46%); filter: brightness(4); } 40% { clip-path: inset(49% 0); filter: brightness(3); } 100% { clip-path: inset(0); filter: none; } }
 .holo-note header { display: flex; align-items: center; gap: 9px; height: 23px; border-bottom: 1px solid var(--edge-3); }
@@ -173,12 +163,11 @@ html[data-holo] body[data-ds-dark-theme] {
 }
 @media (prefers-reduced-motion: reduce) { html[data-holo] *, html[data-holo] *::before { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
 
-.hud-frame s, .hud-band > i { height: 7px; width: 44px; background: linear-gradient(90deg, #5aaaff, #b272ff 45%, #ff74b0 75%, #ffd9b4); mask: repeating-linear-gradient(-45deg, #000 0 4px, transparent 4px 8px) 0 0 / 200% 100%; opacity: .9; animation: hud-stripe 1.1s linear infinite; }
-@keyframes hud-stripe { to { mask-position: 11.3px 0; } }
+.hud-frame s, .hud-band > i { height: 7px; width: 44px; background: linear-gradient(90deg, #5aaaff, #b272ff 45%, #ff74b0 75%, #ffd9b4); mask: repeating-linear-gradient(-45deg, #000 0 4px, transparent 4px 8px) 0 0 / 200% 100%; opacity: .9; }
 /* ---------- 大面板的角标 ---------- */
 .hud-frame { position: absolute; opacity: 0; transition: opacity .4s ease; } .hud-frame.on { opacity: 1; }
-.hud-frame::before, html[data-holo] [role='dialog']::after { content: ''; position: absolute; inset: 0; z-index: 1; padding: 1.2px; border-radius: inherit; corner-shape: inherit; pointer-events: none; background: var(--g) 0 0 / 300% 100%; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: galaxy-flow 22s steps(88) infinite; }
-.hud-frame::before { border-radius: 14px; } .hud-frame:not(.nav)::before { padding: 1.5px; }
+.hud-frame .mark::before, html[data-holo] [role='dialog']::after { content: ''; position: absolute; inset: 0; z-index: 1; padding: 1.2px; border-radius: inherit; corner-shape: inherit; pointer-events: none; background: var(--g) 0 0 / 300% 100%; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.hud-frame .mark { position: absolute; inset: 0; } .hud-frame .mark::before { border-radius: 14px; } .hud-frame:not(.nav) .mark::before { padding: 1.5px; }
 .hud-frame i { position: absolute; width: 24px; height: 24px; border: solid var(--edge); border-width: 0; filter: drop-shadow(0 0 5px var(--edge)); }
 .hud-frame .a { --edge: #4fa3ff; } .hud-frame .b { --edge: #ff6cab; } .hud-frame .c { --edge: #a874ff; } .hud-frame .d { --edge: #ffd0a0; }
 .hud-frame .a { left: -4px; top: 18px; height: 46px; border-left-width: 3px; } .hud-frame .b { right: -4px; top: 18px; height: 46px; border-right-width: 3px; } .hud-frame .c { left: 18px; bottom: -4px; width: 60px; border-bottom-width: 3px; } .hud-frame .d { right: 18px; bottom: -4px; width: 60px; border-bottom-width: 3px; }
@@ -186,6 +175,17 @@ html[data-holo] body[data-ds-dark-theme] {
 .hud-frame s { position: absolute; right: 90px; bottom: -4px; width: 64px; }
 .hud-frame u { position: absolute; right: -9px; top: 28%; height: 34%; width: 6px; background: repeating-linear-gradient(0deg, var(--edge-2) 0 1px, transparent 1px 7px); }
 .hud-frame.nav s { display: none; }
+.hud-frame.bare .mark { display: none; }
+/* 侧栏里往下扫的一道光 */
+.hud-frame .beam { position: absolute; inset: 0; overflow: hidden; border-radius: 14px; } .hud-frame:not(.nav) .beam { display: none; }
+.hud-frame .beam p { position: absolute; inset: 0; margin: 0; animation: hud-beam 9s linear infinite; }
+.hud-frame .beam p::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 90px; border-bottom: 1px solid var(--edge-3); background: linear-gradient(180deg, transparent, var(--sweep)); }
+@keyframes hud-beam { from { transform: translateY(-100%); } 55%, 100% { transform: translateY(100px); } }
+/* 沿着面板边跑的光，路线由 hud.js 按面板大小算 */
+.hud-light { position: absolute; left: 0; top: 0; width: 150px; height: 3px; border-radius: 3px; transform-origin: 100% 50%; background: linear-gradient(90deg, transparent, #4fa3ff 30%, #b46dff 60%, #ff6cab 82%, #fff); box-shadow: 0 0 14px var(--edge); will-change: transform; }
+.hud-light.long { width: 260px; }
+html[data-holo-busy] .hud-light { background: linear-gradient(90deg, transparent, #7f7bff 20%, #ff6cab 60%, #ffd9b0 85%, #fff); }
+html:not([data-holo-scan]) :is(.hud-light, .beam) { display: none; }
 /* 右边栏的角标要压在它的玻璃上面；它放到最大时层级会变高 */
 .hud-frame.side { position: fixed; z-index: 11; pointer-events: none; font: 9px/14px 'Cascadia Mono', Consolas, monospace; }
 html:has([data-sidebar-right-panel='fullscreen'][data-sidebar-right-open]) .hud-frame.side { z-index: 41; }
@@ -201,7 +201,7 @@ html[data-holo] [data-composer-card]::after { content: ''; position: absolute; i
 .hud-band p { display: inline-block; margin: 0; letter-spacing: .22em; animation: hud-roll 90s linear infinite; color: var(--dsw-alias-label-tertiary); } .hud-band p em { font-style: normal; color: var(--edge); } .hud-band p i { margin: 0 14px; font-style: normal; opacity: .5; }
 @keyframes hud-roll { to { transform: translateX(-50%); } }
 /* 弹窗顶上一条警示斜纹 */
-html[data-holo-scan] [role='dialog']::before { content: ''; position: absolute; left: 34px; top: -1px; width: 120px; height: 5px; background: linear-gradient(90deg, #5aaaff, #b272ff 45%, #ff74b0 75%, #ffd9b4); mask: repeating-linear-gradient(-45deg, #000 0 5px, transparent 5px 10px); animation: hud-stripe 1.1s linear infinite; pointer-events: none; }
+html[data-holo-scan] [role='dialog']::before { content: ''; position: absolute; left: 34px; top: -1px; width: 120px; height: 5px; background: linear-gradient(90deg, #5aaaff, #b272ff 45%, #ff74b0 75%, #ffd9b4); mask: repeating-linear-gradient(-45deg, #000 0 5px, transparent 5px 10px); pointer-events: none; }
 /* ---------- 对话页的运算光环，夹在玻璃和正文之间 ---------- */
 .holo-halo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 html:not([data-holo]) .holo-halo { display: none; }
@@ -211,7 +211,7 @@ html[data-holo] [data-sidebar-right-panel] [data-dockkit-host='dock']:not([hidde
 html[data-holo] [data-sidebar-right-panel] [data-dockkit-host='dock'] > * { box-sizing: border-box; border: 1px solid transparent !important; border-radius: 14px !important; corner-shape: bevel !important; background: transparent; }
 /* 毛玻璃和亮边各占一层，内容照旧 */
 html[data-holo] [data-sidebar-right-panel] [data-dockkit-host='dock']::before { content: ''; position: absolute; inset: 2px 10px 10px 2px; z-index: -1; border-radius: 14px; corner-shape: bevel; pointer-events: none; background: linear-gradient(180deg, var(--wash), transparent 30%), var(--lines), var(--sheet); backdrop-filter: blur(16px) saturate(1.3); box-shadow: 0 0 26px -6px var(--halo), inset 0 0 34px -14px var(--halo); }
-html[data-holo] [data-sidebar-right-panel] [data-dockkit-host='dock']::after { content: ''; position: absolute; inset: 2px 10px 10px 2px; z-index: 3; padding: 1.5px; border-radius: 14px; corner-shape: bevel; pointer-events: none; background: var(--g) 0 0 / 300% 100%; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: galaxy-flow 22s steps(88) infinite; }
+html[data-holo] [data-sidebar-right-panel] [data-dockkit-host='dock']::after { content: ''; position: absolute; inset: 2px 10px 10px 2px; z-index: 3; padding: 1.5px; border-radius: 14px; corner-shape: bevel; pointer-events: none; background: var(--g) 0 0 / 300% 100%; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 /* 标签 */
 html[data-holo] [data-dockkit-strip] { border-bottom: 1px solid var(--edge-3); }
 html[data-holo] [data-dockkit-tab] { position: relative; }
@@ -229,17 +229,17 @@ html[data-holo] [data-session-panel] { display: flex; flex-direction: column; ga
 html[data-holo] [data-session-panel-section] { flex: none; position: relative; margin: 0 !important; padding: 0 0 7px !important; border: 0 !important; border-radius: 0 10px 0 10px; corner-shape: bevel; background: linear-gradient(90deg, #a874ff, #ff74b0) 100% 100% / 34px 3px no-repeat, linear-gradient(180deg, var(--wash), transparent 40%), var(--lines), var(--pop); box-shadow: inset 0 0 24px -14px var(--halo); counter-increment: holo-win; }
 /* 窗口窄的时候它盖在正文上，后面不能透字 */
 html[data-holo] [data-session-panel='overlay'] > * { --pop: rgba(6, 6, 12, .985); }
-html[data-holo] [data-session-panel-section]::before { content: ''; position: absolute; inset: 0; z-index: 1; padding: 1.2px; border-radius: inherit; corner-shape: inherit; pointer-events: none; background: var(--g) 0 0 / 300% 100%; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: galaxy-flow 22s steps(88) infinite; }
+html[data-holo] [data-session-panel-section]::before { content: ''; position: absolute; inset: 0; z-index: 1; padding: 1.2px; border-radius: inherit; corner-shape: inherit; pointer-events: none; background: var(--g) 0 0 / 300% 100%; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 html[data-holo] [data-session-panel-section] > :first-child { min-height: 23px; margin-bottom: 5px; padding: 0 9px 0 0; border-radius: 0; border-bottom: 1px solid var(--edge-3); }
 html[data-holo] [data-session-panel-section][data-section-collapsed] { padding-bottom: 3px !important; }
 html[data-holo] [data-session-panel-section][data-section-collapsed] > :first-child { margin-bottom: 0; border-bottom: 0; }
-html[data-holo] [data-session-panel-section] > :first-child::before { --code: 'SP-'; content: var(--code) counter(holo-win, decimal-leading-zero); align-self: stretch; flex: none; padding: 0 7px; font: 700 10px/23px 'Cascadia Mono', Consolas, monospace; letter-spacing: .06em; color: #08070f; background: var(--g) 0 0 / 500% 100%; animation: galaxy-flow 26s steps(104) infinite; }
+html[data-holo] [data-session-panel-section] > :first-child::before { --code: 'SP-'; content: var(--code) counter(holo-win, decimal-leading-zero); align-self: stretch; flex: none; padding: 0 7px; font: 700 10px/23px 'Cascadia Mono', Consolas, monospace; letter-spacing: .06em; color: #08070f; background: var(--g) 0 0 / 500% 100%; }
 html[data-holo] [data-session-panel-section='environment'] > :first-child::before { --code: 'EN-'; }
 html[data-holo] [data-session-panel-section*='collab'] > :first-child::before { --code: 'CO-'; }
 html[data-holo] [data-session-panel-section*='agent'] > :first-child::before { --code: 'AG-'; }
 html[data-holo] [data-session-panel-section*='job'] > :first-child::before { --code: 'JB-'; }
 /* 斜纹；鼠标放上去时让给群星的拖动按钮 */
-html[data-holo] [data-session-panel-section] > :first-child::after { content: ''; flex: none; height: 7px; width: 44px; margin-left: auto; background: linear-gradient(90deg, #5aaaff, #b272ff 45%, #ff74b0 75%, #ffd9b4); mask: repeating-linear-gradient(-45deg, #000 0 4px, transparent 4px 8px) 0 0 / 200% 100%; opacity: .9; animation: hud-stripe 1.1s linear infinite; pointer-events: none; transition: opacity .15s ease; }
+html[data-holo] [data-session-panel-section] > :first-child::after { content: ''; flex: none; height: 7px; width: 44px; margin-left: auto; background: linear-gradient(90deg, #5aaaff, #b272ff 45%, #ff74b0 75%, #ffd9b4); mask: repeating-linear-gradient(-45deg, #000 0 4px, transparent 4px 8px) 0 0 / 200% 100%; opacity: .9; pointer-events: none; transition: opacity .15s ease; }
 html[data-holo] [data-session-panel-section] > :first-child:has(> [data-session-panel-grip]):hover::after { opacity: 0; }
 html[data-holo] [data-session-panel-section] [data-section-collapse] > * { color: var(--dsw-alias-label-primary); letter-spacing: .12em; }
 html[data-holo] [data-session-panel-section] > :nth-child(2) { padding: 0 6px; }

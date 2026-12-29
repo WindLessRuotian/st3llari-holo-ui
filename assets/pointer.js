@@ -39,7 +39,7 @@
         const now = performance.now(); if (own.isConnected && now - checked < 900) return; checked = now
         const sheets = [...document.styleSheets].filter(sheet => sheet.ownerNode !== own), key = sheets.length + ':' + sheets.reduce((sum, sheet) => { try { return sum + sheet.cssRules.length } catch { return sum } }, 0)
         if (key === seen && own.isConnected) return
-        seen = key; const out = BASE.map(([where, word]) => `${where}{cursor:${value(word)}}`).concat(`html[data-holo-aim],html[data-holo-aim] *{cursor:${value('pointer')}!important}`)
+        seen = key; const out = BASE.map(([where, word]) => `${where}{cursor:${value(word)}}`).concat(`[data-holo-aim],[data-holo-aim] *{cursor:${value('pointer')}!important}`)
         for (const sheet of sheets) try { gather(sheet.cssRules, out) } catch { /* 别处来的样式读不了，跳过 */ }
         own.textContent = out.join('\n'); document.head.append(own)
       },
